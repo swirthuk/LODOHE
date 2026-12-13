@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Электронный кабинет университетской библиотеки им. Ф. М. Достоевского">
+    <title>Библиотека им. Ф. М. Достоевского</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b211a'/%3E%3Cpath d='M7 24h18M9 22V12h5v10M16 22V8h6v14M24 22v-7h3v7' fill='none' stroke='%23f7f0e3' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============================================================
+     ЭКРАН ВХОДА
+     ============================================================ -->
+<section id="loginScreen" class="login-screen">
+    <div class="login-visual">
+        <div class="login-visual-content">
+            <p class="visual-kicker">Университетская библиотека</p>
+
+            <div class="visual-wordmark">
+                <svg class="wordmark-icon" viewBox="0 0 72 64" fill="none" aria-hidden="true">
+                    <path d="M8 49.5h56" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M15 48V25.5c0-1.4 1.1-2.5 2.5-2.5H32v25H15Z" stroke="currentColor" stroke-width="2"/>
+                    <path d="M32 48V18.5c0-1.4 1.1-2.5 2.5-2.5H50v32H32Z" stroke="currentColor" stroke-width="2"/>
+                    <path d="M50 48V29.5c0-1.4 1.1-2.5 2.5-2.5H64v21H50Z" stroke="currentColor" stroke-width="2"/>
+                    <path d="M22 31h3M22 36h3M22 41h3M39 25h5M39 31h5M39 37h5M57 35h3M57 40h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".55"/>
+                </svg>
+                <span>Библиотека</span>
+            </div>
+
+            <h1>имени Фёдора<br>Михайловича<br>Достоевского</h1>
+
+            <p class="visual-text">
+                Электронный каталог, учёт читателей и выдача книг —
+                в одном рабочем окне библиотекаря.
+            </p>
+
+            <blockquote class="visual-quote">
+                «Красота спасёт мир»
+                <cite>Ф. М. Достоевский</cite>
+            </blockquote>
+        </div>
+
+        <div class="visual-shelves" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
+        </div>
+
+        <div class="visual-footer">
+            <span>Университетская библиотека</span>
+            <span>Читальный зал · Абонемент</span>
+        </div>
+    </div>
+
+    <div class="login-panel">
+        <form id="loginForm" class="login-form" novalidate>
+            <div class="login-form-header">
+                <span class="eyebrow">Вход в систему</span>
+                <h2>Рабочее место<br>библиотекаря</h2>
+                <p>Введите логин и пароль, чтобы открыть кабинет.</p>
+            </div>
+
+            <label class="field">
+                <span class="field-label">Логин</span>
+                <input type="text"
+                       id="loginInput"
+                       name="login"
+                       placeholder="admin"
+                       autocomplete="username"
+                       required>
+            </label>
+
+            <label class="field">
+                <span class="field-label">Пароль</span>
+                <input type="password"
+                       id="passwordInput"
+                       name="password"
+                       placeholder="Введите пароль"
+                       autocomplete="current-password"
+                       required>
+            </label>
+
+            <p id="loginError" class="form-error" role="alert" hidden></p>
+
+            <button type="submit" class="button button-primary button-wide" id="loginButton">
+                <span>Войти</span>
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M4 10h11M11 5l5 5-5 5" stroke="currentColor" stroke-width="1.7"
+                          stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </button>
+
+            <div class="demo-hint">
+                <span class="demo-hint-title">Демонстрационный доступ</span>
+                <span>Логин: <strong>admin</strong></span>
+                <span>Пароль: <strong>admin123</strong></span>
+            </div>
+        </form>
+
+        <footer class="login-footer">
+            <span>Библиотека им. Ф. М. Достоевского</span>
+            <span>Учебный проект</span>
+        </footer>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     ОСНОВНОЕ ПРИЛОЖЕНИЕ
+     ============================================================ -->
+<div id="appScreen" class="app" hidden>
+
+    <!-- Боковая панель -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-mark">
+                <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                    <path d="M5 24.5h22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    <path d="M7 23V13.5c0-.8.7-1.5 1.5-1.5H14v11H7Z" stroke="currentColor" stroke-width="1.5"/>
+                    <path d="M14 23V9.5c0-.8.7-1.5 1.5-1.5H22v15h-8Z" stroke="currentColor" stroke-width="1.5"/>
+                    <path d="M22 23v-7.5c0-.8.7-1.5 1.5-1.5H27v9h-5Z" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+            </div>
+            <div class="sidebar-brand-text">
+                <span class="sidebar-brand-title">Библиотека</span>
+                <span class="sidebar-brand-subtitle">им. Ф. М. Достоевского</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Основная навигация">
+            <button type="button" class="nav-link is-active" data-view="dashboard">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M3 9.2 10 3.5l7 5.7V16a1 1 0 0 1-1 1h-4v-5H8v5H4a1 1 0 0 1-1-1V9.2Z"
+                          stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+                <span>Главная</span>
+            </button>
+
+            <button type="button" class="nav-link" data-view="books">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M3.5 4.5h5A1.5 1.5 0 0 1 10 6v10H5a1.5 1.5 0 0 1-1.5-1.5v-10Z"
+                          stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                    <path d="M16.5 4.5h-5A1.5 1.5 0 0 0 10 6v10h5a1.5 1.5 0 0 0 1.5-1.5v-10Z"
+                          stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+                <span>Каталог книг</span>
+            </button>
+
+            <button type="button" class="nav-link" data-view="readers">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="7.5" cy="7" r="2.8" stroke="currentColor" stroke-width="1.5"/>
+                    <path d="M2.5 16.5c.4-2.7 2.3-4.3 5-4.3s4.6 1.6 5 4.3"
+                          stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    <path d="M13 5.1a2.4 2.4 0 0 1 0 4.6M14.4 12.6c1.6.5 2.7 1.8 3 3.9"
+                          stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+                <span>Читатели</span>
+            </button>
+
+            <button type="button" class="nav-link" data-view="loans">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M4 6.5h11.5M12.5 3.5l3 3-3 3" stroke="currentColor" stroke-width="1.5"
+                          stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M16 13.5H4.5M7.5 10.5l-3 3 3 3" stroke="currentColor" stroke-width="1.5"
+                          stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Выдачи книг</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-note">
+            <span class="sidebar-note-title">Электронный каталог</span>
+            <p>Книги, читатели и выдачи загружаются из базы данных MySQL.</p>
+        </div>
+
+        <div class="sidebar-footer">
+            <div class="user-card">
+                <span class="user-avatar" id="userAvatar">Б</span>
+                <div class="user-text">
+                    <strong id="userName">Библиотекарь</strong>
+                    <span id="userPosition">Сотрудник библиотеки</span>
+                </div>
+            </div>
+            <button type="button" class="logout-button" id="logoutButton" title="Выйти из системы">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M8 3.5H4.5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1H8M12.5 6.5 16 10l-3.5 3.5M16 10H7.5"
+                          stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Основная область -->
+    <main class="main">
+        <header class="topbar">
+            <div class="topbar-title">
+                <span class="topbar-date" id="currentDate"></span>
+                <h2 id="pageTitle">Главная</h2>
+            </div>
+            <div class="topbar-actions">
+                <button type="button" class="icon-button" id="refreshButton" title="Обновить данные">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M16 7.5A6.5 6.5 0 1 0 16.2 12M16 3.5v4h-4"
+                              stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span class="sr-only">Обновить данные</span>
+                </button>
+            </div>
+        </header>
+
+        <div id="globalError" class="banner banner-error" role="alert" hidden></div>
+
+        <!-- ============ ГЛАВНАЯ ============ -->
+        <section id="view-dashboard" class="view">
+            <div class="hero-card">
+                <div class="hero-copy">
+                    <span class="hero-kicker">Сводка на сегодня</span>
+                    <h3>Добрый день, <span id="heroName">библиотекарь</span></h3>
+                    <p>Все книги, читатели и выдачи собраны в одном рабочем кабинете.</p>
+                </div>
+                <div class="hero-stamp" aria-hidden="true">
+                    <span class="hero-stamp-initials">Ф. М.</span>
+                    <strong>Достоевский</strong>
+                    <small>1821 — 1881</small>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <article class="stat-card">
+                    <div class="stat-icon stat-icon-books">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M4 5.5h6A2 2 0 0 1 12 7.5V20H6a2 2 0 0 1-2-2V5.5Z"
+                                  stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                            <path d="M20 5.5h-6a2 2 0 0 0-2 2V20h6a2 2 0 0 0 2-2V5.5Z"
+                                  stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+                    <div class="stat-body">
+                        <strong class="stat-value" id="statBooks">0</strong>
+                        <span class="stat-label">Книг в каталоге</span>
+                        <span class="stat-note">уникальных изданий</span>
+                    </div>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon stat-icon-copies">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <rect x="4" y="4" width="6" height="16" rx="1.2"
+                                  stroke="currentColor" stroke-width="1.6"/>
+                            <rect x="14" y="7" width="6" height="13" rx="1.2"
+                                  stroke="currentColor" stroke-width="1.6"/>
+                            <path d="M6.5 8h1M16.5 11h1" stroke="currentColor" stroke-width="1.4"
+                                  stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div class="stat-body">
+                        <strong class="stat-value" id="statAvailable">0</strong>
+                        <span class="stat-label">Доступных экземпляров</span>
+                        <span class="stat-note">можно выдать сейчас</span>
+                    </div>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon stat-icon-readers">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="1.6"/>
+                            <path d="M3 19c.5-3.2 2.8-5 6-5s5.5 1.8 6 5"
+                                  stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                            <path d="M16 5.7a2.7 2.7 0 0 1 0 5.1M18 14.8c1.7.6 2.7 2.1 3 4.2"
+                                  stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div class="stat-body">
+                        <strong class="stat-value" id="statReaders">0</strong>
+                        <span class="stat-label">Зарегистрированных читателей</span>
+                        <span class="stat-note">студенты и сотрудники</span>
+                    </div>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon stat-icon-loans">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M5 8h14M15 4l4 4-4 4M19 16H5M9 12l-4 4 4 4"
+                                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                  stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+                    <div class="stat-body">
+                        <strong class="stat-value" id="statLoans">0</strong>
+                        <span class="stat-label">Активных выдач</span>
+                        <span class="stat-note">книги на руках у читателей</span>
+                    </div>
+                </article>
+            </div>
+
+            <div class="quick-section">
+                <div class="section-title-row">
+                    <div>
+                        <span class="eyebrow">Быстрые действия</span>
+                        <h3>С чего начать работу</h3>
+                    </div>
+                </div>
+
+                <div class="quick-grid">
+                    <button type="button" class="quick-card" data-view="books">
+                        <span class="quick-icon">
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M4 5.5h6A2 2 0 0 1 12 7.5V20H6a2 2 0 0 1-2-2V5.5Z"
+                                      stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                                <path d="M20 5.5h-6a2 2 0 0 0-2 2V20h6a2 2 0 0 0 2-2V5.5Z"
+                                      stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        <span class="quick-text">
+                            <strong>Открыть каталог</strong>
+                            <span>Найти книгу по названию или автору</span>
+                        </span>
+                        <span class="quick-arrow">→</span>
+                    </button>
+
+                    <button type="button" class="quick-card" data-view="readers" data-open-reader>
+                        <span class="quick-icon">
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="1.6"/>
+                                <path d="M3 19c.5-3.2 2.8-5 6-5s5.5 1.8 6 5"
+                                      stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                                <path d="M18 8v6M15 11h6" stroke="currentColor" stroke-width="1.6"
+                                      stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <span class="quick-text">
+                            <strong>Добавить читателя</strong>
+                            <span>Зарегистрировать нового посетителя</span>
+                        </span>
+                        <span class="quick-arrow">→</span>
+                    </button>
+
+                    <button type="button" class="quick-card" data-open-loan>
+                        <span class="quick-icon">
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M5 8h14M15 4l4 4-4 4M19 16H5M9 12l-4 4 4 4"
+                                      stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                      stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        <span class="quick-text">
+                            <strong>Оформить выдачу</strong>
+                            <span>Выдать доступный экземпляр книги</span>
+                        </span>
+                        <span class="quick-arrow">→</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ КАТАЛОГ ============ -->
+        <section id="view-books" class="view" hidden>
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">Фонд библиотеки</span>
+                    <h3>Каталог книг</h3>
+                    <p>Найдите издание по названию или автору и проверьте наличие экземпляров.</p>
+                </div>
+                <form id="bookSearchForm" class="search-form">
+                    <label class="sr-only" for="bookSearchInput">Поиск по каталогу</label>
+                    <input type="search"
+                           id="bookSearchInput"
+                           placeholder="Название или автор"
+                           autocomplete="off">
+                    <button type="submit" class="button button-secondary">Найти</button>
+                </form>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <span><span id="booksPanelLabel">Всего книг</span>: <strong id="booksCountLabel">0</strong></span>
+                    <span id="searchStatus" class="panel-note"></span>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>ISBN</th>
+                            <th>Название</th>
+                            <th>Автор</th>
+                            <th>Год</th>
+                            <th>Жанр</th>
+                            <th class="align-right">Доступно</th>
+                        </tr>
+                        </thead>
+                        <tbody id="booksTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div id="booksEmpty" class="empty-state" hidden>
+                    <span class="empty-icon">⌕</span>
+                    <strong>Книги не найдены</strong>
+                    <p>Попробуйте изменить запрос или очистить строку поиска.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ ЧИТАТЕЛИ ============ -->
+        <section id="view-readers" class="view" hidden>
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">Учёт посетителей</span>
+                    <h3>Читатели библиотеки</h3>
+                    <p>Список зарегистрированных читателей и их контактные данные.</p>
+                </div>
+                <button type="button" class="button button-primary" id="openReaderModalButton">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8"
+                              stroke-linecap="round"/>
+                    </svg>
+                    Добавить читателя
+                </button>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <span>Всего читателей: <strong id="readersCountLabel">0</strong></span>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>ФИО</th>
+                            <th>Тип читателя</th>
+                            <th>Телефон</th>
+                            <th>Email</th>
+                        </tr>
+                        </thead>
+                        <tbody id="readersTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div id="readersEmpty" class="empty-state" hidden>
+                    <span class="empty-icon">☺</span>
+                    <strong>Читателей пока нет</strong>
+                    <p>Добавьте первого читателя с помощью кнопки выше.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ ВЫДАЧИ ============ -->
+        <section id="view-loans" class="view" hidden>
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">Работа с фондом</span>
+                    <h3>Выдачи книг</h3>
+                    <p>Активные выдачи и сохранённая история возвратов.</p>
+                </div>
+                <button type="button" class="button button-primary" data-open-loan>
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8"
+                              stroke-linecap="round"/>
+                    </svg>
+                    Оформить выдачу
+                </button>
+            </div>
+
+            <div class="tabs" role="tablist" aria-label="Статус выдач">
+                <button type="button" class="tab is-active" data-loan-filter="active"
+                        role="tab" aria-selected="true">Активные</button>
+                <button type="button" class="tab" data-loan-filter="returned"
+                        role="tab" aria-selected="false">Завершённые</button>
+            </div>
+
+            <div class="panel">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Читатель</th>
+                            <th>Книга</th>
+                            <th>Выдана</th>
+                            <th>План возврата</th>
+                            <th>Факт возврата</th>
+                            <th class="align-right">Действие</th>
+                        </tr>
+                        </thead>
+                        <tbody id="loansTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div id="loansEmpty" class="empty-state" hidden>
+                    <span class="empty-icon">↺</span>
+                    <strong id="loansEmptyTitle">Активных выдач нет</strong>
+                    <p id="loansEmptyText">Оформите выдачу книги с помощью кнопки выше.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+
+<!-- ============================================================
+     МОДАЛЬНОЕ ОКНО: НОВЫЙ ЧИТАТЕЛЬ
+     ============================================================ -->
+<div id="readerModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="readerModalTitle">
+        <div class="modal-head">
+            <div>
+                <span class="eyebrow">Новая запись</span>
+                <h3 id="readerModalTitle">Добавить читателя</h3>
+            </div>
+            <button type="button" class="modal-close" data-close-modal aria-label="Закрыть">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7"
+                          stroke-linecap="round"/>
+                </svg>
+            </button>
+        </div>
+
+        <form id="readerForm" class="modal-form" novalidate>
+            <label class="field">
+                <span class="field-label">ФИО читателя *</span>
+                <input type="text" id="readerFullName" maxlength="120"
+                       placeholder="Иванов Иван Иванович" required>
+            </label>
+
+            <label class="field">
+                <span class="field-label">Тип читателя *</span>
+                <select id="readerType" required>
+                    <option value="">Выберите тип</option>
+                    <option value="Студент">Студент</option>
+                    <option value="Преподаватель">Преподаватель</option>
+                    <option value="Сотрудник ВУЗа">Сотрудник ВУЗа</option>
+                </select>
+            </label>
+
+            <div class="form-row">
+                <label class="field">
+                    <span class="field-label">Телефон</span>
+                    <input type="tel" id="readerPhone" maxlength="30"
+                           placeholder="+7-913-000-00-00">
+                </label>
+                <label class="field">
+                    <span class="field-label">Email</span>
+                    <input type="email" id="readerEmail" maxlength="100"
+                           placeholder="reader@example.edu">
+                </label>
+            </div>
+
+            <p id="readerFormError" class="form-error" role="alert" hidden></p>
+
+            <div class="modal-actions">
+                <button type="button" class="button button-ghost" data-close-modal>Отмена</button>
+                <button type="submit" class="button button-primary" id="readerSubmitButton">
+                    Добавить читателя
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- ============================================================
+     МОДАЛЬНОЕ ОКНО: ВЫДАЧА КНИГИ
+     ============================================================ -->
+<div id="loanModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true"
+         aria-labelledby="loanModalTitle">
+        <div class="modal-head">
+            <div>
+                <span class="eyebrow">Работа с фондом</span>
+                <h3 id="loanModalTitle">Оформить выдачу</h3>
+            </div>
+            <button type="button" class="modal-close" data-close-modal aria-label="Закрыть">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7"
+                          stroke-linecap="round"/>
+                </svg>
+            </button>
+        </div>
+
+        <form id="loanForm" class="modal-form" novalidate>
+            <label class="field">
+                <span class="field-label">Читатель *</span>
+                <select id="loanReader" required>
+                    <option value="">Выберите читателя</option>
+                </select>
+            </label>
+
+            <label class="field">
+                <span class="field-label">Экземпляр книги *</span>
+                <select id="loanCopy" required>
+                    <option value="">Выберите экземпляр</option>
+                </select>
+                <span class="field-hint">В списке только доступные экземпляры.</span>
+            </label>
+
+            <div class="form-row">
+                <label class="field">
+                    <span class="field-label">Библиотекарь *</span>
+                    <select id="loanStaff" required>
+                        <option value="">Выберите библиотекаря</option>
+                    </select>
+                </label>
+
+                <label class="field">
+                    <span class="field-label">Зал выдачи *</span>
+                    <select id="loanHall" required>
+                        <option value="">Выберите зал</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="form-row">
+                <label class="field">
+                    <span class="field-label">Дата выдачи *</span>
+                    <input type="date" id="loanIssueDate" required>
+                </label>
+
+                <label class="field">
+                    <span class="field-label">Планируемая дата возврата *</span>
+                    <input type="date" id="loanPlannedReturnDate" required>
+                </label>
+            </div>
+
+            <p id="loanFormError" class="form-error" role="alert" hidden></p>
+
+            <div class="modal-actions">
+                <button type="button" class="button button-ghost" data-close-modal>Отмена</button>
+                <button type="submit" class="button button-primary" id="loanSubmitButton">
+                    Выдать книгу
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- ============================================================
+     МОДАЛЬНОЕ ОКНО: ВОЗВРАТ КНИГИ
+     ============================================================ -->
+<div id="returnModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="returnModalTitle">
+        <div class="modal-head">
+            <div>
+                <span class="eyebrow">Возврат</span>
+                <h3 id="returnModalTitle">Вернуть книгу</h3>
+            </div>
+            <button type="button" class="modal-close" data-close-modal aria-label="Закрыть">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7"
+                          stroke-linecap="round"/>
+                </svg>
+            </button>
+        </div>
+
+        <form id="returnForm" class="modal-form" novalidate>
+            <div class="return-summary" id="returnLoanInfo">
+                <span class="return-summary-label">Выдача</span>
+                <strong id="returnBookTitle">—</strong>
+                <span id="returnReaderName">—</span>
+            </div>
+
+            <label class="field">
+                <span class="field-label">Зал возврата *</span>
+                <select id="returnHall" required>
+                    <option value="">Выберите зал</option>
+                </select>
+            </label>
+
+            <label class="field">
+                <span class="field-label">Дата возврата *</span>
+                <input type="date" id="returnDate" required>
+            </label>
+
+            <p id="returnFormError" class="form-error" role="alert" hidden></p>
+
+            <div class="modal-actions">
+                <button type="button" class="button button-ghost" data-close-modal>Отмена</button>
+                <button type="submit" class="button button-primary" id="returnSubmitButton">
+                    Подтвердить возврат
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>

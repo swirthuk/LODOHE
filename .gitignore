@@ -1,0 +1,14 @@
+# Сборка Maven
+target/
+
+# Файлы IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Логи и временные файлы
+*.log
+*.tmp
