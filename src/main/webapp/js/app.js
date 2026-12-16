@@ -10,6 +10,7 @@ const state = {
     currentView: "dashboard",
     loanFilter: "active",
     books: [],
+    bookOptions: [],
     readers: [],
     loans: [],
     currentLoanForReturn: null,
@@ -131,6 +132,7 @@ async function handleLogout() {
 function showLogin() {
     state.staff = null;
     state.books = [];
+    state.bookOptions = [];
     state.readers = [];
     state.loans = [];
     state.currentLoanForReturn = null;
@@ -153,6 +155,7 @@ function showLogin() {
     $("bookSearchInput").value = "";
     $("bookReaderFilter").value = "";
     $("loanReaderFilter").value = "";
+    $("loanBookFilter").value = "";
     $("booksCountLabel").textContent = "0";
     $("loansCountLabel").textContent = "0";
     document.body.classList.remove("modal-open");
@@ -311,7 +314,7 @@ async function loadBooks() {
     const readerId = $("bookReaderFilter").value;
     const tableBody = $("booksTableBody");
 
-    tableBody.innerHTML = loadingRow(6);
+    tableBody.innerHTML = loadingRow(7);
     clearGlobalError();
 
     try {
@@ -355,7 +358,7 @@ async function loadBooks() {
             } else if (search) {
                 message = "По запросу ничего не найдено";
             }
-            tableBody.innerHTML = emptyRow(6, message);
+            tableBody.innerHTML = emptyRow(7, message);
             return;
         }
 
@@ -366,6 +369,24 @@ async function loadBooks() {
                 : '<span class="badge badge-empty">'
                     + "0 из " + book.totalCopies + "</span>";
 
+            const borrowers = Array.isArray(book.borrowers) ? book.borrowers : [];
+            const borrowersCell = borrowers.length === 0
+                ? '<span class="cell-sub">—</span>'
+                : borrowers.map((borrower) => {
+                    const overdue = isOverdue(borrower.plannedReturnDate);
+                    const planned = borrower.plannedReturnDate
+                        ? "до " + formatDate(borrower.plannedReturnDate)
+                            + (overdue ? " · просрочено" : "")
+                        : "";
+
+                    return `
+                        <span class="borrower-item">
+                            <span class="cell-main">${escapeHtml(borrower.readerName)}</span>
+                            <span class="cell-sub">${escapeHtml(borrower.inventoryNumber)}${planned ? " · " + planned : ""}</span>
+                        </span>
+                    `;
+                }).join("");
+
             return `
                 <tr>
                     <td class="mono">${escapeHtml(book.isbn)}</td>
@@ -373,6 +394,7 @@ async function loadBooks() {
                     <td>${escapeHtml(book.author)}</td>
                     <td>${book.publicationYear}</td>
                     <td><span class="badge badge-type">${escapeHtml(book.genre)}</span></td>
+                    <td class="borrowers-cell">${borrowersCell}</td>
                     <td class="align-right">${availability}</td>
                 </tr>
             `;
@@ -380,7 +402,7 @@ async function loadBooks() {
 
         clearGlobalError();
     } catch (error) {
-        tableBody.innerHTML = errorRow(6, "Не удалось загрузить каталог.");
+        tableBody.innerHTML = errorRow(7, "Не удалось загрузить каталог.");
         showGlobalError(error.message);
     }
 }
@@ -473,18 +495,22 @@ async function handleCreateReader(event) {
 async function loadLoans(filter) {
     const tableBody = $("loansTableBody");
     const readerId = $("loanReaderFilter").value;
+    const isbn = $("loanBookFilter").value;
 
     document.getElementById("view-loans").dataset.filter = filter;
     tableBody.innerHTML = loadingRow(6);
     clearGlobalError();
 
     try {
-        await loadReaderFilterOptions();
+        await Promise.all([loadReaderFilterOptions(), loadBookFilterOptions()]);
 
         const params = new URLSearchParams();
         params.set("status", filter);
         if (readerId) {
             params.set("readerId", readerId);
+        }
+        if (isbn) {
+            params.set("isbn", isbn);
         }
 
         const loans = await api("api/loans?" + params.toString());
@@ -493,12 +519,21 @@ async function loadLoans(filter) {
         $("loansCountLabel").textContent = loans.length;
 
         if (loans.length === 0) {
-            let message = filter === "active"
+            const active = filter === "active";
+            let message = active
                 ? "Активных выдач нет"
                 : "Завершённых выдач нет";
 
-            if (readerId) {
-                message = filter === "active"
+            if (isbn && readerId) {
+                message = active
+                    ? "У выбранного читателя нет активных выдач этой книги"
+                    : "У выбранного читателя нет завершённых выдач этой книги";
+            } else if (isbn) {
+                message = active
+                    ? "По выбранной книге нет активных выдач"
+                    : "По выбранной книге нет завершённых выдач";
+            } else if (readerId) {
+                message = active
                     ? "У выбранного читателя нет активных выдач"
                     : "У выбранного читателя нет завершённых выдач";
             }
@@ -888,6 +923,37 @@ function readerNameById(readerId) {
     return reader ? reader.fullName : "";
 }
 
+/**
+ * Загружает список книг один раз и заполняет фильтр в «Выдачах»,
+ * сохраняя выбранную книгу.
+ */
+async function loadBookFilterOptions() {
+    if (state.bookOptions.length === 0) {
+        try {
+            state.bookOptions = await api("api/books");
+        } catch {
+            return;
+        }
+    }
+
+    fillBookFilter($("loanBookFilter"), state.bookOptions);
+}
+
+function fillBookFilter(select, books) {
+    const selected = select.value;
+
+    select.innerHTML = "";
+    select.add(new Option("Все книги", ""));
+
+    books.forEach((book) => {
+        select.add(new Option(book.title, book.isbn));
+    });
+
+    if (selected && books.some((book) => book.isbn === selected)) {
+        select.value = selected;
+    }
+}
+
 function loadingRow(columns) {
     return '<tr class="loading-row"><td colspan="' + columns + '">Загрузка данных…</td></tr>';
 }
@@ -1024,6 +1090,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     $("loanReaderFilter").addEventListener("change", () => {
+        loadLoans(state.loanFilter);
+    });
+
+    $("loanBookFilter").addEventListener("change", () => {
         loadLoans(state.loanFilter);
     });
 

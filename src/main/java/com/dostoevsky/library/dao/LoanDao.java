@@ -58,40 +58,53 @@ public class LoanDao {
      * Активные выдачи: книга ещё не возвращена.
      *
      * Если readerId передан, возвращаются только выдачи этого читателя.
+     * Если isbn передан, возвращаются только выдачи этой книги.
      */
-    public List<Loan> findActive(Integer readerId) throws SQLException {
-        String sql = LOAN_SELECT
-                + " WHERE l.actual_return_date IS NULL"
-                + readerFilter(readerId)
-                + " ORDER BY l.issue_date DESC, l.loan_id DESC";
-        return readLoans(sql, readerId);
+    public List<Loan> findActive(Integer readerId, String isbn) throws SQLException {
+        return findLoans("l.actual_return_date IS NULL",
+                "l.issue_date DESC, l.loan_id DESC", readerId, isbn);
     }
 
     /**
      * Завершённые выдачи: книга уже возвращена.
      *
      * Если readerId передан, возвращаются только выдачи этого читателя.
+     * Если isbn передан, возвращаются только выдачи этой книги.
      */
-    public List<Loan> findReturned(Integer readerId) throws SQLException {
-        String sql = LOAN_SELECT
-                + " WHERE l.actual_return_date IS NOT NULL"
-                + readerFilter(readerId)
-                + " ORDER BY l.actual_return_date DESC, l.loan_id DESC";
-        return readLoans(sql, readerId);
+    public List<Loan> findReturned(Integer readerId, String isbn) throws SQLException {
+        return findLoans("l.actual_return_date IS NOT NULL",
+                "l.actual_return_date DESC, l.loan_id DESC", readerId, isbn);
     }
 
-    private String readerFilter(Integer readerId) {
-        return readerId == null ? "" : " AND l.reader_id = ?";
-    }
+    private List<Loan> findLoans(String condition, String orderBy,
+                                 Integer readerId, String isbn) throws SQLException {
 
-    private List<Loan> readLoans(String sql, Integer readerId) throws SQLException {
+        boolean hasIsbn = isbn != null && !isbn.isBlank();
+
+        StringBuilder sql = new StringBuilder(LOAN_SELECT)
+                .append(" WHERE ")
+                .append(condition);
+
+        if (readerId != null) {
+            sql.append(" AND l.reader_id = ?");
+        }
+        if (hasIsbn) {
+            sql.append(" AND bc.isbn = ?");
+        }
+        sql.append(" ORDER BY ").append(orderBy);
+
         List<Loan> loans = new ArrayList<>();
 
         try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+             PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+
+            int index = 1;
 
             if (readerId != null) {
-                statement.setInt(1, readerId);
+                statement.setInt(index++, readerId);
+            }
+            if (hasIsbn) {
+                statement.setString(index, isbn.trim());
             }
 
             try (ResultSet result = statement.executeQuery()) {

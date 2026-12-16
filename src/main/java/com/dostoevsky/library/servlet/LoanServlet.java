@@ -14,6 +14,7 @@ import java.util.Map;
  * GET  /api/loans?status=active   — активные выдачи;
  * GET  /api/loans?status=returned — завершённые выдачи;
  * GET  /api/loans?status=active&readerId=3 — выдачи конкретного читателя;
+ * GET  /api/loans?status=active&isbn=...   — выдачи конкретной книги;
  * POST /api/loans                 — оформить выдачу.
  */
 @WebServlet("/api/loans")
@@ -26,15 +27,16 @@ public class LoanServlet extends BaseApiServlet {
         try {
             String status = request.getParameter("status");
             Integer readerId = parseReaderId(request.getParameter("readerId"));
+            String isbn = request.getParameter("isbn");
             LoanDao loanDao = new LoanDao();
 
             if (status == null || status.isBlank() || status.equals("active")) {
-                writeJson(response, loanDao.findActive(readerId));
+                writeJson(response, loanDao.findActive(readerId, isbn));
                 return;
             }
 
             if (status.equals("returned")) {
-                writeJson(response, loanDao.findReturned(readerId));
+                writeJson(response, loanDao.findReturned(readerId, isbn));
                 return;
             }
 

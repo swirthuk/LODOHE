@@ -690,6 +690,20 @@ tbody tr:hover {
     background: #f7f9fc;
 }
 
+#view-books .borrowers-cell {
+    min-width: 150px;
+}
+
+.borrower-item {
+    display: block;
+}
+
+.borrower-item + .borrower-item {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--line-soft);
+}
+
 #view-books th:last-child,
 #view-books td:last-child {
     position: sticky;
@@ -991,6 +1005,13 @@ tbody tr:hover {
 
 @media (max-width: 1100px) {
     .topbar-date {
+        display: none;
+    }
+
+    #view-books th:nth-child(4),
+    #view-books td:nth-child(4),
+    #view-books th:nth-child(5),
+    #view-books td:nth-child(5) {
         display: none;
     }
 
