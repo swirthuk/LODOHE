@@ -145,11 +145,6 @@ Write-Host "      $tomcat"
 $env:CATALINA_HOME = $tomcat
 $env:CATALINA_BASE = $tomcat
 
-Copy-Item -Path $warPath -Destination (Join-Path $tomcat "webapps\$warName") -Force
-if (-not (Test-Path (Join-Path $tomcat "webapps\$warName"))) {
-    Fail "Не удалось скопировать WAR в папку webapps. Если Tomcat установлен в Program Files, запустите скрипт от имени администратора."
-}
-
 $listening = $false
 try {
     $connection = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction Stop
@@ -158,12 +153,50 @@ try {
     $listening = $false
 }
 
-if (-not $listening) {
-    Write-Host "      Запускаю Tomcat..."
-    & (Join-Path $tomcat "bin\startup.bat")
-} else {
-    Write-Host "      Порт 8080 уже занят — Tomcat, похоже, запущен."
+if ($listening) {
+    Write-Host "      Tomcat уже запущен — перезапускаю для чистой сборки..."
+    & (Join-Path $tomcat "bin\shutdown.bat") | Out-Null
+
+    for ($attempt = 1; $attempt -le 20; $attempt++) {
+        Start-Sleep -Milliseconds 500
+        $stillListening = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue
+        if (-not $stillListening) {
+            break
+        }
+    }
+
+    $stillListening = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue
+    if ($stillListening) {
+        $ownerPid = ($stillListening | Select-Object -First 1).OwningProcess
+        $owner = Get-Process -Id $ownerPid -ErrorAction SilentlyContinue
+        if ($owner -and $owner.ProcessName -eq "java") {
+            Stop-Process -Id $ownerPid -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+        }
+    }
+
+    if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) {
+        Fail "Порт 8080 занят другим процессом. Остановите его и повторите запуск."
+    }
 }
+
+# Удаляем старую распакованную версию, чтобы Tomcat развернул свежий WAR.
+$explodedPath = Join-Path $tomcat "webapps\dostoevsky-library"
+if (Test-Path $explodedPath) {
+    Remove-Item -Path $explodedPath -Recurse -Force
+}
+$workPath = Join-Path $tomcat "work\Catalina\localhost\dostoevsky-library"
+if (Test-Path $workPath) {
+    Remove-Item -Path $workPath -Recurse -Force
+}
+
+Copy-Item -Path $warPath -Destination (Join-Path $tomcat "webapps\$warName") -Force
+if (-not (Test-Path (Join-Path $tomcat "webapps\$warName"))) {
+    Fail "Не удалось скопировать WAR в папку webapps. Если Tomcat установлен в Program Files, запустите скрипт от имени администратора."
+}
+
+Write-Host "      Запускаю Tomcat..."
+& (Join-Path $tomcat "bin\startup.bat")
 
 # ---------- 5. Ожидание и браузер ----------
 
@@ -184,7 +217,7 @@ for ($attempt = 1; $attempt -le 45; $attempt++) {
 }
 
 if (-not $ready) {
-    if ($listening) {
+    if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) {
         Write-Host "      Порт 8080 занят другим процессом."
     }
 
@@ -199,7 +232,10 @@ if (-not $ready) {
 }
 
 if (-not $env:NO_BROWSER) {
-    Start-Process $url
+    # Метка версии в адресе заставляет браузер открыть свежую страницу,
+    # а не старую копию из кэша.
+    $openUrl = $url + "?v=" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    Start-Process $openUrl
 }
 
 Write-Host ""

@@ -151,6 +151,10 @@ function showLogin() {
     $("loginForm").reset();
     $("passwordInput").value = "";
     $("bookSearchInput").value = "";
+    $("bookReaderFilter").value = "";
+    $("loanReaderFilter").value = "";
+    $("booksCountLabel").textContent = "0";
+    $("loansCountLabel").textContent = "0";
     document.body.classList.remove("modal-open");
     document.title = "Вход — Библиотека им. Ф. М. Достоевского";
 
@@ -167,9 +171,7 @@ function showApp() {
     $("appScreen").hidden = false;
 
     $("userName").textContent = state.staff.fullName;
-    $("userPosition").textContent = state.staff.position;
-    $("userAvatar").textContent = firstLetter(state.staff.fullName);
-    $("heroName").textContent = greetingName(state.staff.fullName);
+    $("userPosition").textContent = state.staff.position || "Сотрудник библиотеки";
 
     showCurrentDate();
     document.title = "Библиотека им. Ф. М. Достоевского";
@@ -205,9 +207,9 @@ function switchView(view) {
 
     const titles = {
         dashboard: "Главная",
-        books: "Каталог книг",
+        books: "Каталог",
         readers: "Читатели",
-        loans: "Выдачи книг"
+        loans: "Выдачи"
     };
 
     $("pageTitle").textContent = titles[view] || "Главная";
@@ -243,18 +245,61 @@ function refreshCurrentView() {
    ============================================================ */
 
 async function loadDashboard() {
+    const tableBody = $("recentLoansTableBody");
+
+    tableBody.innerHTML = loadingRow(5);
+    clearGlobalError();
+
     try {
-        const stats = await api("api/dashboard");
+        const [stats, loans] = await Promise.all([
+            api("api/dashboard"),
+            api("api/loans?status=active")
+        ]);
 
         $("statBooks").textContent = formatNumber(stats.booksCount);
         $("statAvailable").textContent = formatNumber(stats.availableCopies);
         $("statReaders").textContent = formatNumber(stats.readersCount);
         $("statLoans").textContent = formatNumber(stats.activeLoans);
 
+        renderRecentLoans(loans);
         clearGlobalError();
     } catch (error) {
+        tableBody.innerHTML = errorRow(5, "Не удалось загрузить данные.");
         showGlobalError(error.message);
     }
+}
+
+function renderRecentLoans(loans) {
+    const tableBody = $("recentLoansTableBody");
+
+    if (!loans || loans.length === 0) {
+        tableBody.innerHTML = emptyRow(5, "Активных выдач нет");
+        return;
+    }
+
+    const recent = [...loans]
+        .sort((a, b) => String(b.issueDate).localeCompare(String(a.issueDate)))
+        .slice(0, 8);
+
+    tableBody.innerHTML = recent.map((loan) => {
+        const overdue = isOverdue(loan.plannedReturnDate);
+        const status = overdue
+            ? '<span class="badge badge-empty">Просрочена</span>'
+            : '<span class="badge badge-available">На руках</span>';
+
+        return `
+            <tr>
+                <td><span class="cell-main">${escapeHtml(loan.readerName)}</span></td>
+                <td>
+                    <span class="cell-main">${escapeHtml(loan.bookTitle)}</span>
+                    <span class="cell-sub">${escapeHtml(loan.inventoryNumber)}</span>
+                </td>
+                <td>${formatDate(loan.issueDate)}</td>
+                <td>${formatDate(loan.plannedReturnDate)}</td>
+                <td>${status}</td>
+            </tr>
+        `;
+    }).join("");
 }
 
 /* ============================================================
@@ -263,27 +308,54 @@ async function loadDashboard() {
 
 async function loadBooks() {
     const search = $("bookSearchInput").value.trim();
-    const tableWrap = document.querySelector("#view-books .table-wrap");
+    const readerId = $("bookReaderFilter").value;
     const tableBody = $("booksTableBody");
 
-    tableWrap.hidden = false;
-    $("booksEmpty").hidden = true;
     tableBody.innerHTML = loadingRow(6);
     clearGlobalError();
 
     try {
-        const query = search ? "?search=" + encodeURIComponent(search) : "";
+        await loadReaderFilterOptions();
+
+        const params = new URLSearchParams();
+        if (search) {
+            params.set("search", search);
+        }
+        if (readerId) {
+            params.set("readerId", readerId);
+        }
+
+        const query = params.toString() ? "?" + params.toString() : "";
         const books = await api("api/books" + query);
 
         state.books = books;
-        $("booksPanelLabel").textContent = search ? "Найдено книг" : "Всего книг";
+
+        const readerName = readerId ? readerNameById(readerId) : "";
+
+        $("booksPanelLabel").textContent = readerId
+            ? "Книг на руках"
+            : (search ? "Найдено книг" : "Всего книг");
         $("booksCountLabel").textContent = books.length;
-        $("searchStatus").textContent = search ? "Поиск: «" + search + "»" : "";
+
+        const statusParts = [];
+        if (search) {
+            statusParts.push("Поиск: «" + search + "»");
+        }
+        if (readerName) {
+            statusParts.push("Читатель: " + readerName);
+        }
+        $("searchStatus").textContent = statusParts.join(" · ");
 
         if (books.length === 0) {
-            tableBody.innerHTML = "";
-            tableWrap.hidden = true;
-            $("booksEmpty").hidden = false;
+            let message = "В каталоге нет книг";
+            if (readerId) {
+                message = search
+                    ? "У выбранного читателя по запросу ничего не найдено"
+                    : "У выбранного читателя нет книг на руках";
+            } else if (search) {
+                message = "По запросу ничего не найдено";
+            }
+            tableBody.innerHTML = emptyRow(6, message);
             return;
         }
 
@@ -318,11 +390,8 @@ async function loadBooks() {
    ============================================================ */
 
 async function loadReaders() {
-    const tableWrap = document.querySelector("#view-readers .table-wrap");
     const tableBody = $("readersTableBody");
 
-    tableWrap.hidden = false;
-    $("readersEmpty").hidden = true;
     tableBody.innerHTML = loadingRow(4);
     clearGlobalError();
 
@@ -333,20 +402,13 @@ async function loadReaders() {
         $("readersCountLabel").textContent = readers.length;
 
         if (readers.length === 0) {
-            tableBody.innerHTML = "";
-            tableWrap.hidden = true;
-            $("readersEmpty").hidden = false;
+            tableBody.innerHTML = emptyRow(4, "Читателей нет");
             return;
         }
 
         tableBody.innerHTML = readers.map((reader) => `
             <tr>
-                <td>
-                    <div class="reader-cell">
-                        <span class="table-avatar">${escapeHtml(firstLetter(reader.fullName))}</span>
-                        <span class="cell-main">${escapeHtml(reader.fullName)}</span>
-                    </div>
-                </td>
+                <td><span class="cell-main">${escapeHtml(reader.fullName)}</span></td>
                 <td><span class="badge badge-type">${escapeHtml(reader.readerType)}</span></td>
                 <td>${escapeHtml(reader.phone || "—")}</td>
                 <td>${escapeHtml(reader.email || "—")}</td>
@@ -409,33 +471,39 @@ async function handleCreateReader(event) {
    ============================================================ */
 
 async function loadLoans(filter) {
-    const tableWrap = document.querySelector("#view-loans .table-wrap");
     const tableBody = $("loansTableBody");
+    const readerId = $("loanReaderFilter").value;
 
-    tableWrap.hidden = false;
-    $("loansEmpty").hidden = true;
+    document.getElementById("view-loans").dataset.filter = filter;
     tableBody.innerHTML = loadingRow(6);
     clearGlobalError();
 
     try {
-        const loans = await api("api/loans?status=" + encodeURIComponent(filter));
+        await loadReaderFilterOptions();
+
+        const params = new URLSearchParams();
+        params.set("status", filter);
+        if (readerId) {
+            params.set("readerId", readerId);
+        }
+
+        const loans = await api("api/loans?" + params.toString());
         state.loans = loans;
 
-        if (loans.length === 0) {
-            tableBody.innerHTML = "";
-            tableWrap.hidden = true;
-            $("loansEmpty").hidden = false;
+        $("loansCountLabel").textContent = loans.length;
 
-            if (filter === "active") {
-                $("loansEmptyTitle").textContent = "Активных выдач нет";
-                $("loansEmptyText").textContent =
-                    "Оформите выдачу книги с помощью кнопки выше.";
-            } else {
-                $("loansEmptyTitle").textContent = "Завершённых выдач нет";
-                $("loansEmptyText").textContent =
-                    "Здесь появится история возвращённых книг.";
+        if (loans.length === 0) {
+            let message = filter === "active"
+                ? "Активных выдач нет"
+                : "Завершённых выдач нет";
+
+            if (readerId) {
+                message = filter === "active"
+                    ? "У выбранного читателя нет активных выдач"
+                    : "У выбранного читателя нет завершённых выдач";
             }
 
+            tableBody.innerHTML = emptyRow(6, message);
             return;
         }
 
@@ -464,14 +532,11 @@ async function loadLoans(filter) {
             return `
                 <tr>
                     <td>
-                        <div class="reader-cell">
-                            <span class="table-avatar">${escapeHtml(firstLetter(loan.readerName))}</span>
-                            <span class="cell-main">${escapeHtml(loan.readerName)}</span>
-                        </div>
+                        <span class="cell-main">${escapeHtml(loan.readerName)}</span>
                     </td>
                     <td>
                         <span class="cell-main">${escapeHtml(loan.bookTitle)}</span>
-                        <span class="cell-sub">${escapeHtml(loan.inventoryNumber)} · ${escapeHtml(loan.author)}</span>
+                        <span class="cell-sub">${escapeHtml(loan.inventoryNumber)}</span>
                     </td>
                     <td>${issueCell}</td>
                     <td>${plannedDate}</td>
@@ -781,12 +846,59 @@ function fillSelect(select, items, getValue, getLabel, placeholder) {
     });
 }
 
+/**
+ * Загружает читателей один раз и обновляет выпадающие фильтры
+ * в «Каталоге» и «Выдачах», сохраняя выбранное значение.
+ */
+async function loadReaderFilterOptions() {
+    if (state.readers.length === 0) {
+        try {
+            state.readers = await api("api/readers");
+        } catch {
+            return;
+        }
+    }
+
+    fillReaderFilter($("bookReaderFilter"), state.readers);
+    fillReaderFilter($("loanReaderFilter"), state.readers);
+}
+
+function fillReaderFilter(select, readers) {
+    const selected = select.value;
+
+    select.innerHTML = "";
+    select.add(new Option("Все читатели", ""));
+
+    readers.forEach((reader) => {
+        select.add(new Option(
+            reader.fullName + " — " + reader.readerType,
+            reader.readerId
+        ));
+    });
+
+    if (selected && readers.some((reader) => String(reader.readerId) === selected)) {
+        select.value = selected;
+    }
+}
+
+function readerNameById(readerId) {
+    const reader = state.readers.find(
+        (item) => String(item.readerId) === String(readerId)
+    );
+    return reader ? reader.fullName : "";
+}
+
 function loadingRow(columns) {
-    return '<tr><td colspan="' + columns + '" class="loading-row">Загрузка данных…</td></tr>';
+    return '<tr class="loading-row"><td colspan="' + columns + '">Загрузка данных…</td></tr>';
+}
+
+function emptyRow(columns, message) {
+    return '<tr class="empty-row"><td colspan="' + columns + '">'
+        + escapeHtml(message) + "</td></tr>";
 }
 
 function errorRow(columns, message) {
-    return '<tr><td colspan="' + columns + '" class="loading-row">'
+    return '<tr class="empty-row"><td colspan="' + columns + '">'
         + escapeHtml(message) + "</td></tr>";
 }
 
@@ -854,23 +966,6 @@ function formatNumber(value) {
     return Number(value).toLocaleString("ru-RU");
 }
 
-function firstLetter(value) {
-    if (!value) {
-        return "?";
-    }
-    return value.trim().charAt(0).toUpperCase();
-}
-
-function greetingName(fullName) {
-    const parts = fullName.trim().split(/\s+/);
-
-    if (parts.length >= 3 && parts[0].toLowerCase() !== "администратор") {
-        return parts[1];
-    }
-
-    return parts[0];
-}
-
 function capitalize(value) {
     if (!value) {
         return value;
@@ -922,6 +1017,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if ($("bookSearchInput").value === "") {
             loadBooks();
         }
+    });
+
+    $("bookReaderFilter").addEventListener("change", () => {
+        loadBooks();
+    });
+
+    $("loanReaderFilter").addEventListener("change", () => {
+        loadLoans(state.loanFilter);
     });
 
     $("loanIssueDate").addEventListener("change", () => {

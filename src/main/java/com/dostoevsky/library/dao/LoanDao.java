@@ -56,35 +56,48 @@ public class LoanDao {
 
     /**
      * Активные выдачи: книга ещё не возвращена.
+     *
+     * Если readerId передан, возвращаются только выдачи этого читателя.
      */
-    public List<Loan> findActive() throws SQLException {
-        String sql = LOAN_SELECT + """
-                 WHERE l.actual_return_date IS NULL
-                 ORDER BY l.issue_date DESC, l.loan_id DESC
-                """;
-        return readLoans(sql);
+    public List<Loan> findActive(Integer readerId) throws SQLException {
+        String sql = LOAN_SELECT
+                + " WHERE l.actual_return_date IS NULL"
+                + readerFilter(readerId)
+                + " ORDER BY l.issue_date DESC, l.loan_id DESC";
+        return readLoans(sql, readerId);
     }
 
     /**
      * Завершённые выдачи: книга уже возвращена.
+     *
+     * Если readerId передан, возвращаются только выдачи этого читателя.
      */
-    public List<Loan> findReturned() throws SQLException {
-        String sql = LOAN_SELECT + """
-                 WHERE l.actual_return_date IS NOT NULL
-                 ORDER BY l.actual_return_date DESC, l.loan_id DESC
-                """;
-        return readLoans(sql);
+    public List<Loan> findReturned(Integer readerId) throws SQLException {
+        String sql = LOAN_SELECT
+                + " WHERE l.actual_return_date IS NOT NULL"
+                + readerFilter(readerId)
+                + " ORDER BY l.actual_return_date DESC, l.loan_id DESC";
+        return readLoans(sql, readerId);
     }
 
-    private List<Loan> readLoans(String sql) throws SQLException {
+    private String readerFilter(Integer readerId) {
+        return readerId == null ? "" : " AND l.reader_id = ?";
+    }
+
+    private List<Loan> readLoans(String sql, Integer readerId) throws SQLException {
         List<Loan> loans = new ArrayList<>();
 
         try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet result = statement.executeQuery()) {
+             PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            while (result.next()) {
-                loans.add(readLoan(result));
+            if (readerId != null) {
+                statement.setInt(1, readerId);
+            }
+
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    loans.add(readLoan(result));
+                }
             }
         }
         return loans;

@@ -19,9 +19,30 @@ public class BookDao {
      * Возвращает книги вместе с количеством экземпляров.
      *
      * Если search не пустой, ищем по названию книги или ФИО автора.
+     * Если readerId передан, остаются только книги, которые сейчас
+     * находятся на руках у этого читателя.
      */
-    public List<Book> findAll(String search) throws SQLException {
+    public List<Book> findAll(String search, Integer readerId) throws SQLException {
         boolean hasSearch = search != null && !search.isBlank();
+
+        List<String> conditions = new ArrayList<>();
+
+        if (hasSearch) {
+            conditions.add("(b.title LIKE ? OR a.full_name LIKE ?)");
+        }
+        if (readerId != null) {
+            conditions.add("""
+                    b.isbn IN (
+                        SELECT loan_copy.isbn
+                        FROM loans l
+                        JOIN book_copies loan_copy ON loan_copy.copy_id = l.copy_id
+                        WHERE l.actual_return_date IS NULL AND l.reader_id = ?
+                    )""");
+        }
+
+        String where = conditions.isEmpty()
+                ? ""
+                : " WHERE " + String.join(" AND ", conditions);
 
         String sql = """
                 SELECT b.isbn,
@@ -35,7 +56,7 @@ public class BookDao {
                 FROM books b
                 JOIN authors a ON a.author_id = b.author_id
                 LEFT JOIN book_copies bc ON bc.isbn = b.isbn
-                """ + (hasSearch ? " WHERE b.title LIKE ? OR a.full_name LIKE ? " : "") + """
+                """ + where + """
                 GROUP BY b.isbn, b.title, a.full_name, b.publication_year, b.genre
                 ORDER BY b.title
                 """;
@@ -45,10 +66,15 @@ public class BookDao {
         try (Connection connection = Database.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
+            int index = 1;
+
             if (hasSearch) {
                 String pattern = "%" + search.trim() + "%";
-                statement.setString(1, pattern);
-                statement.setString(2, pattern);
+                statement.setString(index++, pattern);
+                statement.setString(index++, pattern);
+            }
+            if (readerId != null) {
+                statement.setInt(index, readerId);
             }
 
             try (ResultSet result = statement.executeQuery()) {
